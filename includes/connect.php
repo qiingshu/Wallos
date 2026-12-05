@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . "/zh_custom.php";
 require_once __DIR__ . "/credentials.php";
+require_once __DIR__ . '/session_identity.php';
 
 $databaseFile = 'db/wallos.db';
 

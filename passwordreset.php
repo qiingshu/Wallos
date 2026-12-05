@@ -2,6 +2,7 @@
 
 require_once 'includes/connect.php';
 require_once 'includes/checkuser.php';
+require_once 'includes/session_identity.php';
 
 require_once 'includes/i18n/languages.php';
 require_once 'includes/i18n/getlang.php';
@@ -174,6 +175,24 @@ if (isset($_POST['password']) && $_POST['password'] != "" && isset($_POST['confi
                     . $user['id'] . ': ' . $db->lastErrorMsg());
                 $hasErrorMessage = true;
             } else {
+                // Whoever held an old remember-me login must not outlive the
+                // reset: it is what people do when an account may be taken.
+                $stmt = $db->prepare("DELETE FROM login_tokens WHERE user_id = :id");
+                if ($stmt !== false) {
+                    $stmt->bindValue(':id', $user['id'], SQLITE3_INTEGER);
+                    if ($stmt->execute() === false) {
+                        error_log('Wallos password reset: remember-me logins were not cleared: '
+                            . $db->lastErrorMsg());
+                    }
+                }
+
+                // The new hash ends every signed-in session of this account.
+                // A reset done from this account's own signed-in browser keeps
+                // that one browser signed in.
+                if (session_status() === PHP_SESSION_ACTIVE && (int) ($_SESSION['userId'] ?? 0) === (int) $user['id']) {
+                    wallos_session_bind_credentials($db);
+                }
+
                 // Only now is the token spent. A token that survives a failed
                 // reset can be used again; one consumed by a failed reset
                 // cannot, and the user has no way to tell which happened.
