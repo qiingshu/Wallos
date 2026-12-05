@@ -1,12 +1,17 @@
 FROM bellamy/wallos:5.11.1@sha256:182d4be4dae26834cc5cec3686bb142e78b0a139a0eb1059355d061d8c0de3e5
 ARG REVISION
-LABEL org.opencontainers.image.source="https://github.com/qiingshu/Wallos" org.opencontainers.image.revision=$REVISION org.opencontainers.image.version="5.11.1-qiingshu.4"
+LABEL org.opencontainers.image.source="https://github.com/qiingshu/Wallos" org.opencontainers.image.revision=$REVISION org.opencontainers.image.version="5.11.1-qiingshu.6"
 COPY --chown=82:82 *.php /var/www/html/
 COPY --chown=82:82 includes/ /var/www/html/includes/
 COPY --chown=82:82 endpoints/ /var/www/html/endpoints/
 COPY --chown=82:82 scripts/ /var/www/html/scripts/
 COPY --chown=82:82 styles/ /var/www/html/styles/
 COPY --chown=82:82 api/ /var/www/html/api/
+COPY --chown=82:82 migrations/ /var/www/html/migrations/
+COPY --chown=82:82 --chmod=755 startup.sh /var/www/html/startup.sh
+
+# The pinned base uses Alpine 3.24, the same package branch as upstream 5.13.1.
+RUN apk add --no-cache 'nginx>=1.30.8'
 
 # The official image uses nginx.conf directly, rather than http.d/default.conf.
 RUN chmod -R a+rX /var/www/html && sed -i '/# Deny rules/i\        location ^~ /db/ { return 403; }\n        location ^~ /deployment/ { return 403; }' /etc/nginx/nginx.conf

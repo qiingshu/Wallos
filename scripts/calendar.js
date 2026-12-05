@@ -37,12 +37,10 @@ function currentMoth() {
 }
 
 function showExportPopup() {
-  const host = window.location.href;
-  const apiPath = "api/subscriptions/get_ical_feed.php";
-  const apiKey = document.getElementById('apiKey').value;
-  const queryParams = `?api_key=${apiKey}`;
-  const fullUrl = host.replace('calendar.php', apiPath) + queryParams;
-  document.getElementById('iCalendarUrl').value = fullUrl;
+  const feedUrl = new URL("api/subscriptions/get_ical_feed.php", window.location.href);
+  const icalToken = document.getElementById('icalToken').value;
+  feedUrl.searchParams.set('token', icalToken);
+  document.getElementById('iCalendarUrl').value = feedUrl.href;
   document.getElementById('subscriptions_calendar').classList.add('is-open');
 }
 

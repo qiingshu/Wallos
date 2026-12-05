@@ -1,6 +1,20 @@
 <?php
+header('Cache-Control: private, no-store');
 require_once 'includes/header.php';
 require_once 'includes/currency_rates.php';
+
+// The export URL carries a calendar-only token, not the API key: the feed is
+// read-only, while the API key also authenticates every write endpoint.
+if (empty($userData['ical_token'])) {
+  $icalTokenStmt = $db->prepare('UPDATE user SET ical_token = :token WHERE id = :userId AND ical_token IS NULL');
+  $icalTokenStmt->bindValue(':token', bin2hex(random_bytes(32)), SQLITE3_TEXT);
+  $icalTokenStmt->bindValue(':userId', $userId, SQLITE3_INTEGER);
+  $icalTokenStmt->execute();
+
+  $icalTokenStmt = $db->prepare('SELECT ical_token FROM user WHERE id = :userId');
+  $icalTokenStmt->bindValue(':userId', $userId, SQLITE3_INTEGER);
+  $userData['ical_token'] = $icalTokenStmt->execute()->fetchArray(SQLITE3_ASSOC)['ical_token'];
+}
 
 function getPriceConverted($price, $currency, $database, $userId)
 {
@@ -239,7 +253,7 @@ if ($weekStartsSunday) {
         </div>
         <div class="form-group-inline">
             <input id="iCalendarUrl" type="text" value="" readonly>
-            <input type="hidden" id="apiKey" value="<?= $userData['api_key'] ?>">
+            <input type="hidden" id="icalToken" value="<?= htmlspecialchars($userData['ical_token']) ?>">
             <button onclick="copyToClipboard()" class="button tiny"> <?= translate('copy_to_clipboard', $i18n) ?> </button>
         </div>
     </div>

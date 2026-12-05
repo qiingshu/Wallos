@@ -234,9 +234,10 @@ self.addEventListener('activate', function (event) {
 self.addEventListener('fetch', function (event) {
     const request = event.request;
     const url = new URL(request.url);
+    if (url.origin !== self.location.origin) return;
 
     // Configuration and credential responses are network-only, including offline.
-    if (/\/(?:settings|admin|profile|login|registration|passwordreset)\.php$/.test(url.pathname) || url.pathname.includes('/api/') || url.pathname.includes('/endpoints/')) { event.respondWith(fetch(request, {cache:'no-store'})); return; }
+    if (/\/(?:settings|admin|profile|login|registration|passwordreset|calendar)\.php$/.test(url.pathname) || url.pathname.includes('/api/') || url.pathname.includes('/endpoints/')) { event.respondWith(fetch(request, {cache:'no-store'})); return; }
 
     // Never intercept non-GET requests (POST, etc.)
     if (request.method !== 'GET') return;

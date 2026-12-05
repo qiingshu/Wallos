@@ -6,6 +6,7 @@ require_once '../../includes/frankfurter.php';
 require_once '../../includes/allratestoday.php';
 require_once '../../includes/exchangerate_api.php';
 require_once '../../includes/default_names.php';
+require_once '../../includes/session_identity.php';
 
 if (!file_exists('../../images/uploads/logos')) {
     mkdir('../../images/uploads/logos', 0777, true);
@@ -185,6 +186,22 @@ if (
 
     if (isset($_POST['password']) && $_POST['password'] != "" && !$demoMode) {
         $password = $_POST['password'];
+
+        // Changing the password takes the current one, so a session or a
+        // remember-me cookie that someone else got hold of cannot be turned
+        // into a permanent takeover.
+        $currentPassword = (string) ($_POST['current_password'] ?? '');
+        $stmt = $db->prepare("SELECT password FROM user WHERE id = :userId");
+        $stmt->bindValue(':userId', $userId, SQLITE3_INTEGER);
+        $storedRow = $stmt->execute()->fetchArray(SQLITE3_ASSOC);
+        if (!$storedRow || $currentPassword === '' || !password_verify($currentPassword, $storedRow['password'])) {
+            echo json_encode([
+                "success" => false,
+                "message" => translate('current_password_incorrect', $i18n)
+            ]);
+            exit();
+        }
+
         if (isset($_POST['confirm_password'])) {
             $confirm = $_POST['confirm_password'];
             if ($password != $confirm) {
@@ -229,6 +246,21 @@ if (
     if ($main_currency != $mainCurrencyId) {$exchangeGuard=wallos_exchange_lock($userId);if(!$exchangeGuard){http_response_code(409);echo json_encode(['success'=>false,'message'=>'汇率正在更新，请稍后再切换主币种。']);exit;}}
     $result = $stmt->execute();
     if($exchangeGuard){flock($exchangeGuard,LOCK_UN);fclose($exchangeGuard);}
+
+    if ($result && isset($_POST['password']) && $_POST['password'] != "" && !$demoMode) {
+        // A new password ends every other remember-me login. The one this
+        // browser is using is kept so the person who just changed it is not
+        // signed out.
+        $keepToken = (string) ($_SESSION['token'] ?? '');
+        $stmt = $db->prepare("DELETE FROM login_tokens WHERE user_id = :userId AND token != :token");
+        $stmt->bindValue(':userId', $userId, SQLITE3_INTEGER);
+        $stmt->bindValue(':token', $keepToken, SQLITE3_TEXT);
+        $stmt->execute();
+
+        // Every other signed-in session is ended by the new credential stamp;
+        // this one is re-stamped so the person who changed it stays in.
+        wallos_session_bind_credentials($db);
+    }
 
     if ($result) {
         $cookieExpire = time() + (30 * 24 * 60 * 60);
